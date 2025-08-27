@@ -1,0 +1,58 @@
+---
+title: "finalprojmachlearn"
+output: html_document
+date: "2025-08-22"
+---
+
+# First we import the data, replacing errors with NA values.
+```{r import, include=TRUE}
+
+library(caret)
+library(randomForest)
+
+training <- read.csv("pml-training.csv", na.strings=c('#DIV/0!', '', 'NA'))
+
+test <- read.csv("pml-testing.csv", na.strings=c('#DIV/0!', '', 'NA'))
+```
+
+# Next, we split the data, putting 70% of our observations into the training set and 30% into a validadtion set for later
+```{r split, include=TRUE}
+split <- createDataPartition( y = training$classe, p =0.7,  list = FALSE)
+
+training <- training[split,]
+val <- training[-split,]
+```
+
+#Next, we take out any variables that have above 95% NA values, as well as the first 6 values of the dataset which contain descriptors that won't be valuable to the prediction model.
+```{r trim, include=TRUE}
+trash <- sapply(training,function(x) mean(is.na(x)) > 0.95)
+
+training <- training[,trash == FALSE]
+val <- val[,trash == FALSE]
+
+training <- training[,-c(1:6)]
+val <- val[,-c(1:6)]
+```
+
+# With the trimmed and cleaned dataset, we run a random forests model. We also show the variable influence table and the a qplot of two of the most important variables, roll_belt and pitch_forearm. We can see the plot is pretty separated by each color (a.k.a. classe) on both axes which explains why these variables are important predictors  
+```{r model, include=TRUE}
+set.seed(14)
+rf <- train(classe ~ ., data = training, method = "rf", trControl = trainControl(method="cv",number=3))
+varImp(rf)
+qplot(roll_belt, pitch_forearm, data = training, col = classe)
+```
+
+# Finally, we test our model on the validation set to get an estimate of out of sample accuracy. We use those predictions to construct a matrix that compares the proportion of the model's predictions which matched the actual value in the validation set.
+
+```{r val, include=TRUE}
+predictValidation <- predict(rf, val)
+val_matrix <- confusionMatrix(predictValidation, as.factor(val$classe))
+val_matrix
+```
+
+# The matrix above shows impressively that our model was 100% accurate in predicting the classe variable value in the validation set. Below are the final predictions that are model makes based on the test set.
+
+```{r test, include=TRUE}
+predictTest <- predict(rf, test)
+predictTest
+```
